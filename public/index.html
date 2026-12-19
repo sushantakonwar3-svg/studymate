@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyMate — Assignment Helper</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">S</span>
+      <span>StudyMate</span>
+    </a>
+    <span class="badge">Powered by Gemini Flash</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Stuck on an assignment?<br /><span class="accent">Get a clear answer.</span></h1>
+      <p class="subtitle">
+        Paste your question or upload your file. StudyMate gives you a clear, step-by-step answer you can learn from.
+      </p>
+    </section>
+
+    <section class="card" aria-label="Assignment form">
+      <form id="solve-form">
+        <label class="field">
+          <span class="label">Your assignment</span>
+          <textarea
+            id="assignment"
+            name="assignment"
+            rows="9"
+            maxlength="30000"
+            placeholder="Example: Explain how the water cycle works and why it matters for farmers. Write about 200 words."
+            required
+          ></textarea>
+          <span class="counter"><span id="char-count">0</span> / 30,000</span>
+        </label>
+
+        <div class="divider"><span>or upload a file</span></div>
+
+        <div class="upload-area" id="dropzone">
+          <input
+            type="file"
+            id="file-input"
+            class="visually-hidden"
+            accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+          />
+          <div id="upload-idle" class="upload-idle">
+            <span class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4" />
+                <path d="m7 9 5-5 5 5" />
+                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+              </svg>
+            </span>
+            <span class="upload-text">
+              <strong>Drop your file here</strong> or
+              <button type="button" id="browse-btn" class="link-btn">browse</button>
+            </span>
+            <span class="upload-hint">PDF, DOCX, TXT or MD · up to 15 MB</span>
+          </div>
+
+          <div id="upload-busy" class="upload-busy" hidden>
+            <span class="spinner dark" aria-hidden="true"></span>
+            <span id="upload-busy-text">Reading your file...</span>
+          </div>
+
+          <div id="upload-done" class="upload-done" hidden>
+            <span class="file-icon" aria-hidden="true">📄</span>
+            <div class="file-meta">
+              <span id="file-name" class="file-name"></span>
+              <span id="file-note" class="file-note"></span>
+              <span id="file-drive" class="file-drive"></span>
+            </div>
+            <button type="button" id="remove-file-btn" class="btn-ghost small">Remove</button>
+          </div>
+        </div>
+
+        <div id="upload-error" class="notice error" role="alert" hidden></div>
+
+        <div class="options">
+          <label class="field">
+            <span class="label">Subject <em>(optional)</em></span>
+            <select id="subject" name="subject">
+              <option value="">Not sure / other</option>
+              <option>Mathematics</option>
+              <option>Science</option>
+              <option>English</option>
+              <option>History</option>
+              <option>Geography</option>
+              <option>Computer Science</option>
+              <option>Business</option>
+              <option>Other</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="label">Level <em>(optional)</em></span>
+            <select id="level" name="level">
+              <option value="">Keep it simple</option>
+              <option>School</option>
+              <option>High school</option>
+              <option>College</option>
+              <option>University</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="submit" id="solve-btn" class="btn">
+            <span class="btn-label">Solve assignment</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="clear-btn" class="btn-ghost">Clear</button>
+        </div>
+      </form>
+
+      <div id="error-box" class="notice error" role="alert" hidden></div>
+    </section>
+
+    <section id="result-section" class="card result" aria-live="polite" hidden>
+      <div class="result-head">
+        <h2>Answer</h2>
+        <button type="button" id="copy-btn" class="btn-ghost small">Copy</button>
+      </div>
+      <div id="result-text" class="result-text"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>StudyMate helps you learn. Always check the answer and use your own words.</p>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
