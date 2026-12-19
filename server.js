@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import mammoth from "mammoth";
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
 import { isDriveConfigured, uploadToDrive, deleteExpiredDriveFiles } from "./lib/drive.js";
+import { isGeminiConfigured, generateAnswer } from "./lib/gemini.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -239,10 +240,40 @@ async function handleSolve(req, res) {
     });
   }
 
-  // The Gemini connection is added in the next step. (Kept as-is until the API key is set.)
-  return sendJson(res, 503, {
-    error: "The AI is not connected yet. The website is ready, but the answer service still needs to be set up.",
-  });
+  if (!isGeminiConfigured()) {
+    return sendJson(res, 503, {
+      error: "The AI is not connected yet. Please add GEMINI_API_KEY to the server settings.",
+    });
+  }
+
+  const subject = String(body.subject ?? "").trim().slice(0, 80);
+  const level = String(body.level ?? "").trim().slice(0, 80);
+
+  try {
+    const answer = await generateAnswer({ assignment, subject, level });
+    return sendJson(res, 200, { answer });
+  } catch (err) {
+    console.error("[solve] answer failed:", err.message);
+    if (err.status === 429) {
+      return sendJson(res, 429, {
+        error: "The AI is busy right now (rate limit). Please wait a moment and try again.",
+      });
+    }
+    if (err.status === 400 || err.status === 401 || err.status === 403) {
+      return sendJson(res, 500, {
+        error: "The AI key is not valid. Please check GEMINI_API_KEY in the server settings.",
+      });
+    }
+    if (err.status === 422) {
+      return sendJson(res, 422, { error: err.message });
+    }
+    if (err.name === "TimeoutError") {
+      return sendJson(res, 504, { error: "The AI took too long to answer. Please try again." });
+    }
+    return sendJson(res, 502, {
+      error: "The AI could not answer right now. Please try again in a moment.",
+    });
+  }
 }
 
 function serveStatic(req, res, pathname) {
@@ -290,7 +321,9 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Assignment Solver is running on http://0.0.0.0:${PORT}`);
   console.log(
-    `Google Drive: ${isDriveConfigured() ? "connected" : "not configured"} · auto-cleanup after ${RETENTION_DAYS} day(s)`,
+    `Google Drive: ${isDriveConfigured() ? "connected" : "not configured"} · Gemini: ${
+      isGeminiConfigured() ? "connected" : "not configured"
+    } · auto-cleanup after ${RETENTION_DAYS} day(s)`,
   );
   startCleanupJob();
 });

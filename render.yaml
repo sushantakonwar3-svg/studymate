@@ -12,3 +12,5 @@ services:
         value: "1T1tYdVurRUVQERB5IJj6qH5hYEeOrxQ6"
       - key: GOOGLE_SERVICE_ACCOUNT_JSON
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
