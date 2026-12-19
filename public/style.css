@@ -442,6 +442,13 @@ textarea::placeholder {
   color: var(--error-ink);
 }
 
+.notice.info {
+  background: #eef4ff;
+  border: 1px solid #cfdcff;
+  color: #2b3a6b;
+  margin-bottom: 18px;
+}
+
 .result {
   margin-top: 22px;
 }
