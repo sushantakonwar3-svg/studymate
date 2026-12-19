@@ -6,7 +6,6 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import mammoth from "mammoth";
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
-import { isDriveConfigured, uploadToDrive, deleteExpiredDriveFiles, isOAuthConfigured, getAuthUrl, exchangeCode } from "./lib/drive.js";
 import { isGeminiConfigured, generateAnswer } from "./lib/gemini.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -149,17 +148,7 @@ async function handleUpload(req, res) {
 
   const expiresAt = new Date(Date.now() + RETENTION_DAYS * DAY_MS).toISOString();
 
-  let storage = { uploaded: false, configured: false, expiresAt, retentionDays: RETENTION_DAYS };
-  if (isDriveConfigured()) {
-    storage.configured = true;
-    try {
-      const drive = await uploadToDrive({ buffer, filename, mimeType: UPLOAD_MIME[ext], expiresAt });
-      storage = { uploaded: true, configured: true, fileId: drive.id, link: drive.link, expiresAt, retentionDays: RETENTION_DAYS };
-    } catch (err) {
-      console.error("[drive] upload failed:", err.message);
-      storage.error = "Google Drive upload failed. The file is saved on this server only.";
-    }
-  }
+  const storage = { uploaded: false, configured: false, expiresAt, retentionDays: RETENTION_DAYS };
 
   const truncated = text.length > MAX_CHARS;
   const output = truncated ? text.slice(0, MAX_CHARS) : text;
@@ -195,23 +184,10 @@ async function cleanupOldFiles() {
     console.error("[cleanup] local cleanup failed:", err.message);
   }
 
-  let driveDeleted = 0;
-  let driveError = null;
-  if (isDriveConfigured()) {
-    try {
-      driveDeleted = await deleteExpiredDriveFiles(cutoff.toISOString());
-    } catch (err) {
-      driveError = err.message;
-      console.error("[cleanup] drive cleanup failed:", err.message);
-    }
+  if (localDeleted) {
+    console.log(`[cleanup] removed ${localDeleted} file(s) older than ${RETENTION_DAYS} day(s)`);
   }
-
-  if (localDeleted || driveDeleted || driveError) {
-    console.log(
-      `[cleanup] removed ${localDeleted} local file(s) and ${driveDeleted} Drive file(s) older than ${RETENTION_DAYS} day(s)`,
-    );
-  }
-  return { localDeleted, driveDeleted, driveError };
+  return { localDeleted };
 }
 
 function startCleanupJob() {
@@ -310,55 +286,6 @@ const server = http.createServer(async (req, res) => {
     return handleSolve(req, res);
   }
 
-  if (url.pathname === "/api/drive/status") {
-    return sendJson(res, 200, {
-      oauthConfigured: isOAuthConfigured(),
-      connected: isDriveConfigured(),
-    });
-  }
-
-  if (url.pathname === "/api/drive/auth") {
-    if (!isOAuthConfigured()) {
-      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
-      return res.end("Google OAuth is not set up. Add GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET.");
-    }
-    res.writeHead(302, { Location: getAuthUrl() });
-    return res.end();
-  }
-
-  if (url.pathname === "/api/drive/callback") {
-    const code = url.searchParams.get("code");
-    const err = url.searchParams.get("error");
-    if (err) {
-      res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(`<h1>Google Drive connection failed</h1><p>${err}</p>`);
-    }
-    if (!code) {
-      res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end("<h1>Missing code</h1>");
-    }
-    try {
-      const record = await exchangeCode(code);
-      const folderId = record.folderId || "(will be created on first upload)";
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Connected</title></head><body style="font-family:sans-serif;max-width:640px;margin:40px auto;padding:0 20px">
-<h1>Google Drive connected</h1>
-<p>Your Google Drive is now linked to StudyMate.</p>
-<h2>Important: save this for your host (Render)</h2>
-<p>Copy the refresh token below and save it as the environment variable <code>GOOGLE_DRIVE_REFRESH_TOKEN</code> in your host settings. Also save the folder id as <code>GOOGLE_DRIVE_FOLDER_ID</code>.</p>
-<pre style="background:#f4f4f4;padding:12px;overflow:auto">GOOGLE_DRIVE_REFRESH_TOKEN=${record.refreshToken}
-GOOGLE_DRIVE_FOLDER_ID=${folderId}</pre>
-<p>On Render: Dashboard → your service → Environment → add these two variables, then redeploy.</p>
-<p><a href="/">Back to StudyMate</a></p>
-</body></html>`);
-    } catch (e) {
-      console.error("[drive] oauth callback failed:", e.message);
-      res.writeHead(500, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(`<h1>Connection failed</h1><p>${e.message}</p>`);
-    }
-    return;
-  }
-
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405);
     return res.end("Method not allowed");
@@ -370,9 +297,7 @@ GOOGLE_DRIVE_FOLDER_ID=${folderId}</pre>
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Assignment Solver is running on http://0.0.0.0:${PORT}`);
   console.log(
-    `Google Drive: ${isDriveConfigured() ? "connected" : "not configured"} · Gemini: ${
-      isGeminiConfigured() ? "connected" : "not configured"
-    } · auto-cleanup after ${RETENTION_DAYS} day(s)`,
+    `Gemini: ${isGeminiConfigured() ? "connected" : "not configured"} · auto-cleanup after ${RETENTION_DAYS} day(s)`,
   );
   startCleanupJob();
 });

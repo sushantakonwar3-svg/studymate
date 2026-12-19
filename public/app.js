@@ -135,8 +135,8 @@ async function uploadFile(file) {
       fileDriveEl.textContent = `${storage.error} Deletes itself after ${days} days.`;
       fileDriveEl.className = "file-drive warn";
     } else {
-      fileDriveEl.textContent = `Saved on this server only · Google Drive is not connected yet · deletes after ${days} days`;
-      fileDriveEl.className = "file-drive warn";
+      fileDriveEl.textContent = `Saved on this server · deletes itself after ${days} days`;
+      fileDriveEl.className = "file-drive ok";
     }
     setUploadView("done");
   } catch (err) {
