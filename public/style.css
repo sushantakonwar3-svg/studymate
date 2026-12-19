@@ -476,6 +476,7 @@ textarea::placeholder {
   text-align: center;
   padding: 18px 24px 28px;
   color: var(--muted);
+  color: var(--muted);
   font-size: 0.83rem;
 }
 
